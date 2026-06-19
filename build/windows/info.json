@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "0.0.1"
+	},
+	"info": {
+		"0000": {
+			"ProductVersion": "0.0.1",
+			"CompanyName": "My Company",
+			"FileDescription": "批量从文件名识别日期并修复照片/视频 EXIF 与文件时间",
+			"LegalCopyright": "(c) 2025, My Company",
+			"ProductName": "日期修复器",
+			"Comments": "Some Product Comments"
+		}
+	}
+}

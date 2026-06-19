@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=日期修复器
+Comment=批量从文件名识别日期并修复照片/视频 EXIF 与文件时间
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/exif-changer %u
+Terminal=false
+Type=Application
+Icon=exif-changer
+Categories=Utility;
+StartupWMClass=exif-changer
+
+ 
