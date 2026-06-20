@@ -35,10 +35,16 @@ func TestProcessSkipsUnchangedFiles(t *testing.T) {
 		SourceFolder: dir,
 		DateRecovery: settings.DateRecoverySettings{
 			Targets:           []string{"exif_datetime_original"},
-			MatchMode:         "priority",
 			UnmatchedStrategy: "skip",
-			BuiltinRules: []settings.DatePatternRule{
-				{ID: "builtin-1", Format: "%Y%m%d_%H%M%S", Example: "20240618_143052", Enabled: true},
+			DetectedRules: []settings.DatePatternRule{
+				{
+					ID:      "detected-builtin-1",
+					Format:  "ymdhms",
+					Enabled: true,
+					MatchedFiles: []settings.MatchedFileEntry{
+						{Path: path, Match: "20240618_143052", Enabled: true},
+					},
+				},
 			},
 		},
 	}
@@ -74,10 +80,16 @@ func TestProcessMovesUnchangedFilesToDestination(t *testing.T) {
 		DestinationFolder: destDir,
 		DateRecovery: settings.DateRecoverySettings{
 			Targets:           []string{"exif_datetime_original"},
-			MatchMode:         "priority",
 			UnmatchedStrategy: "skip",
-			BuiltinRules: []settings.DatePatternRule{
-				{ID: "builtin-1", Format: "%Y%m%d_%H%M%S", Example: "20240618_143052", Enabled: true},
+			DetectedRules: []settings.DatePatternRule{
+				{
+					ID:      "detected-builtin-1",
+					Format:  "ymdhms",
+					Enabled: true,
+					MatchedFiles: []settings.MatchedFileEntry{
+						{Path: path, Match: "20240618_143052", Enabled: true},
+					},
+				},
 			},
 		},
 	}

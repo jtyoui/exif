@@ -11,6 +11,19 @@ import (
 	"github.com/jtyoui/exif/internal/media"
 )
 
+// filenameSafeSep 匹配 Windows / macOS 文件名中允许的分隔符（不含冒号等非法字符）。
+const filenameSafeSep = `[-_. ]?`
+
+func extractDigits(value string) string {
+	var b strings.Builder
+	for _, r := range value {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func strftimeToGoLayout(format string) string {
 	var b strings.Builder
 	for i := 0; i < len(format); {
@@ -49,6 +62,9 @@ func formatToRegex(format string) (string, error) {
 		return `\d{10}`, nil
 	case "unix_ms":
 		return `\d{13}`, nil
+	case "ymdhms":
+		// 四位年 + 月日时分秒，各部分之间可无分隔或使用文件名安全符号。
+		return `\d{4}(?:` + filenameSafeSep + `\d{2}){5}`, nil
 	}
 
 	var b strings.Builder
@@ -77,7 +93,7 @@ func formatToRegex(format string) (string, error) {
 
 func parseLayoutsForFormat(format string) []string {
 	switch format {
-	case "unix_s", "unix_ms":
+	case "unix_s", "unix_ms", "ymdhms":
 		return nil
 	}
 
@@ -119,6 +135,12 @@ func ParseValue(format, value string) (time.Time, error) {
 			return time.Time{}, err
 		}
 		return time.UnixMilli(millis), nil
+	case "ymdhms":
+		digits := extractDigits(value)
+		if len(digits) != 14 {
+			return time.Time{}, fmt.Errorf("ymdhms 需要 14 位数字，实际 %d 位", len(digits))
+		}
+		return time.ParseInLocation("20060102150405", digits, time.Local)
 	}
 
 	layouts := parseLayoutsForFormat(format)

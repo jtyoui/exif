@@ -1,9 +1,35 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { LogEntry } from "../types/log";
-import { LOG_PREFIX } from "../utils/logDisplay";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import type { LogEntry, LogKind } from "../types/log";
+import { LOG_KIND_LABEL, LOG_KINDS, LOG_PREFIX } from "../utils/logDisplay";
 
 const logEntries = defineModel<LogEntry[]>({ required: true });
+
+const selectedKinds = ref<LogKind[]>([...LOG_KINDS]);
+
+const allKindsSelected = computed(() => selectedKinds.value.length === LOG_KINDS.length);
+
+const someKindsSelected = computed(
+  () => selectedKinds.value.length > 0 && selectedKinds.value.length < LOG_KINDS.length,
+);
+
+const filteredEntries = computed(() =>
+  logEntries.value.filter((entry) => selectedKinds.value.includes(entry.kind)),
+);
+
+function selectAllKinds(checked: boolean) {
+  selectedKinds.value = checked ? [...LOG_KINDS] : [];
+}
+
+function toggleKind(kind: LogKind, checked: boolean) {
+  if (checked) {
+    if (!selectedKinds.value.includes(kind)) {
+      selectedKinds.value = [...selectedKinds.value, kind];
+    }
+    return;
+  }
+  selectedKinds.value = selectedKinds.value.filter((item) => item !== kind);
+}
 
 const logTabRef = ref<HTMLElement | null>(null);
 const logScrollRef = ref<HTMLElement | null>(null);
@@ -17,7 +43,7 @@ function scrollToBottom() {
 }
 
 watch(
-  logEntries,
+  [logEntries, filteredEntries],
   () => {
     void nextTick(scrollToBottom);
   },
@@ -40,9 +66,38 @@ onUnmounted(() => {
 
 <template>
   <div ref="logTabRef" class="log-tab">
+    <div class="log-filter">
+      <span class="log-filter__label">筛选</span>
+      <n-checkbox
+        size="small"
+        :checked="allKindsSelected"
+        :indeterminate="someKindsSelected"
+        @update:checked="selectAllKinds"
+      >
+        全部
+      </n-checkbox>
+      <n-checkbox
+        v-for="kind in LOG_KINDS"
+        :key="kind"
+        size="small"
+        :checked="selectedKinds.includes(kind)"
+        @update:checked="toggleKind(kind, $event)"
+      >
+        {{ LOG_KIND_LABEL[kind] }}
+      </n-checkbox>
+      <span v-if="filteredEntries.length !== logEntries.length" class="log-filter__count">
+        显示 {{ filteredEntries.length }} / {{ logEntries.length }} 条
+      </span>
+    </div>
     <div ref="logScrollRef" class="log-scroll">
       <div
-        v-for="(entry, index) in logEntries"
+        v-if="filteredEntries.length === 0"
+        class="log-empty"
+      >
+        {{ logEntries.length === 0 ? "暂无日志" : "当前筛选条件下无日志" }}
+      </div>
+      <div
+        v-for="(entry, index) in filteredEntries"
         :key="index"
         class="log-line"
         :class="`log-line--${entry.kind}`"
@@ -61,6 +116,33 @@ onUnmounted(() => {
   min-height: 0;
   flex: 1;
   flex-direction: column;
+  gap: 8px;
+}
+
+.log-filter {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 4px 2px 0;
+}
+
+.log-filter__label {
+  color: #666;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.log-filter__count {
+  margin-left: auto;
+  color: #888;
+  font-size: 12px;
+}
+
+.log-empty {
+  color: #888;
+  font-style: italic;
 }
 
 .log-scroll {

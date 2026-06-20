@@ -137,7 +137,7 @@ function removeRule(id: string) {
             <n-input
               :value="rule.format"
               size="small"
-              placeholder="例如：%Y%m%d_%H%M%S"
+              placeholder="例如：ymdhms"
               :status="rule.format.trim() ? undefined : 'error'"
               @update:value="updateRule(rule.id, 'format', $event)"
             />

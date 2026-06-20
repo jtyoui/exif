@@ -12,7 +12,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jtyoui/exif/internal/dateformat"
 	"github.com/jtyoui/exif/internal/exifmeta"
 	"github.com/jtyoui/exif/internal/logger"
 	"github.com/jtyoui/exif/internal/media"
@@ -76,16 +75,7 @@ func Process(cfg settings.ProcessSettings) (Summary, error) {
 		uilog.Info("未检测到 ExifTool，部分格式或文件时间字段可能无法修复（可执行 brew install exiftool 安装）")
 	}
 
-	ruleGroups := dateformat.RuleGroups{
-		Builtin:  cfg.DateRecovery.EnabledRules(cfg.DateRecovery.BuiltinRules),
-		Detected: cfg.DateRecovery.EnabledRules(cfg.DateRecovery.DetectedRules),
-		Custom:   cfg.DateRecovery.EnabledRules(cfg.DateRecovery.CustomRules),
-	}
-
-	var preselected map[string]time.Time
-	if cfg.DateRecovery.MatchMode == "selected_only" {
-		preselected = cfg.DateRecovery.PreselectedTimes()
-	}
+	preselected := cfg.DateRecovery.PreselectedTimes()
 
 	jobs := make([]fileJob, len(files))
 	workers := workerCount(len(files))
@@ -107,7 +97,7 @@ func Process(cfg settings.ProcessSettings) (Summary, error) {
 		go func() {
 			defer wg.Done()
 			for idx := range fileCh {
-				job := resolveJob(files[idx], cfg, ruleGroups, preselected)
+				job := resolveJob(files[idx], cfg, preselected)
 				if job.err != nil {
 					failed.Add(1)
 					logger.Error("解析失败 %s: %v", filepath.Base(files[idx]), job.err)
@@ -308,15 +298,8 @@ type fileJob struct {
 	err        error
 }
 
-func resolveJob(sourcePath string, cfg settings.ProcessSettings, groups dateformat.RuleGroups, preselected map[string]time.Time) fileJob {
-	var when time.Time
-	var matched bool
-
-	if cfg.DateRecovery.MatchMode == "selected_only" {
-		when, matched = preselected[sourcePath]
-	} else {
-		when, _, matched = dateformat.ResolveDate(sourcePath, cfg.DateRecovery.MatchMode, groups)
-	}
+func resolveJob(sourcePath string, cfg settings.ProcessSettings, preselected map[string]time.Time) fileJob {
+	when, matched := preselected[sourcePath]
 	if !matched {
 		switch cfg.DateRecovery.UnmatchedStrategy {
 		case "use_file_mtime":

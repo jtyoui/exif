@@ -17,7 +17,6 @@ declare module 'vue' {
     FileIcon: typeof import('./src/components/icons/FileIcon.vue')['default']
     FolderIcon: typeof import('./src/components/icons/FolderIcon.vue')['default']
     LogTab: typeof import('./src/components/LogTab.vue')['default']
-    MatchStrategyTab: typeof import('./src/components/dateRecovery/MatchStrategyTab.vue')['default']
     NButton: typeof import('naive-ui')['NButton']
     NCheckbox: typeof import('naive-ui')['NCheckbox']
     NCheckboxGroup: typeof import('naive-ui')['NCheckboxGroup']

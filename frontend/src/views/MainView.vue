@@ -6,7 +6,6 @@ import FileIcon from "../components/icons/FileIcon.vue";
 import FolderIcon from "../components/icons/FolderIcon.vue";
 import LogTab from "../components/LogTab.vue";
 import RecoveryTargetsTab from "../components/dateRecovery/RecoveryTargetsTab.vue";
-import MatchStrategyTab from "../components/dateRecovery/MatchStrategyTab.vue";
 import BuiltinRulesTab from "../components/dateRecovery/BuiltinRulesTab.vue";
 import AutoDetectTab from "../components/dateRecovery/AutoDetectTab.vue";
 import CustomRulesTab from "../components/dateRecovery/CustomRulesTab.vue";
@@ -41,12 +40,9 @@ watch(activeTab, scheduleSave);
 const processing = ref(false);
 const scanning = ref(false);
 const hasScanned = ref(false);
+const scanFileCount = ref(-1);
 const isSelectedScope = computed(() => settings.value.scope === "selected");
-const processDisabled = computed(
-  () =>
-    processing.value ||
-    (settings.value.dateRecovery.matchMode === "selected_only" && !hasScanned.value),
-);
+const processDisabled = computed(() => processing.value || !hasScanned.value);
 const sourceLabelText = computed(() => (isSelectedScope.value ? "源文件" : "源文件夹"));
 const sourcePlaceholder = computed(() =>
   isSelectedScope.value
@@ -64,7 +60,6 @@ const mediaFilters = [
 
 const tabs = [
   { key: "targets", label: "恢复目标" },
-  { key: "strategy", label: "匹配策略" },
   { key: "builtin", label: "内置规则" },
   { key: "custom", label: "自定义规则" },
   { key: "detect", label: "手动识别" },
@@ -160,6 +155,7 @@ async function pickSource() {
       settings.value.dateRecovery.detectedRules = [];
       settings.value.dateRecovery.unmatchedFiles = [];
       hasScanned.value = false;
+      scanFileCount.value = -1;
       return;
     }
 
@@ -173,6 +169,7 @@ async function pickSource() {
     settings.value.dateRecovery.detectedRules = [];
     settings.value.dateRecovery.unmatchedFiles = [];
     hasScanned.value = false;
+    scanFileCount.value = -1;
   } catch (err) {
     message.error(`选择失败: ${String(err)}`);
   }
@@ -214,18 +211,8 @@ async function processPhotos() {
     return;
   }
 
-  const { matchMode, builtinRules, customRules, detectedRules } = settings.value.dateRecovery;
-  if (matchMode === "priority") {
-    const hasEnabledBuiltin = builtinRules.some((rule) => rule.enabled);
-    const hasEnabledCustom = customRules.some(
-      (rule) => rule.enabled && rule.label.trim() && rule.format.trim(),
-    );
-    if (!hasEnabledBuiltin && !hasEnabledCustom) {
-      message.warning("请至少在内置规则或自定义规则中勾选一条规则");
-      activeTab.value = "builtin";
-      return;
-    }
-  } else if (detectedRules.length === 0) {
+  const { detectedRules } = settings.value.dateRecovery;
+  if (detectedRules.length === 0) {
     message.warning("请先在手动识别中扫描文件");
     activeTab.value = "detect";
     return;
@@ -271,6 +258,7 @@ async function processPhotos() {
     settings.value.dateRecovery.detectedRules = [];
     settings.value.dateRecovery.unmatchedFiles = [];
     hasScanned.value = false;
+    scanFileCount.value = -1;
   }
 }
 
@@ -280,6 +268,7 @@ function onScopeChange(value: PhotoScope) {
     settings.value.dateRecovery.detectedRules = [];
     settings.value.dateRecovery.unmatchedFiles = [];
     hasScanned.value = false;
+    scanFileCount.value = -1;
   }
   settings.value.scope = value;
 }
@@ -336,6 +325,7 @@ function parseDetectResponse(raw: string): {
 
 function applyScanResult(detected: DatePatternRule[], unmatchedFiles: MatchedFileEntry[], fileCount: number) {
   hasScanned.value = true;
+  scanFileCount.value = fileCount;
   settings.value.dateRecovery.detectedRules = mergeDetectedRules(
     detected,
     manualDetectTemplateRules(settings.value.dateRecovery),
@@ -377,6 +367,7 @@ async function runFilenameScan(sourcePath: string) {
   settings.value.dateRecovery.detectedRules = [];
   settings.value.dateRecovery.unmatchedFiles = [];
   hasScanned.value = false;
+  scanFileCount.value = -1;
   appendLog("info", "开始扫描文件中的日期格式...");
 
   try {
@@ -474,10 +465,6 @@ async function runFilenameScan(sourcePath: string) {
           v-if="activeTab === 'targets'"
           v-model="settings.dateRecovery"
         />
-        <MatchStrategyTab
-          v-else-if="activeTab === 'strategy'"
-          v-model="settings.dateRecovery"
-        />
         <BuiltinRulesTab
           v-else-if="activeTab === 'builtin'"
           v-model="settings.dateRecovery"
@@ -490,6 +477,7 @@ async function runFilenameScan(sourcePath: string) {
           v-else-if="activeTab === 'detect'"
           v-model="settings.dateRecovery"
           :scanning="scanning"
+          :scan-file-count="scanFileCount"
           @scan="scanFilenamePatterns"
         />
         <LogTab v-else-if="activeTab === 'log'" v-model="logEntries" />

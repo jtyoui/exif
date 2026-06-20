@@ -6,8 +6,6 @@ export type DateRestoreTarget =
 
 export type UnmatchedStrategy = "skip" | "use_file_mtime";
 
-export type RuleMatchMode = "priority" | "selected_only";
-
 export interface MatchedFileEntry {
   path: string;
   match: string;
@@ -30,7 +28,6 @@ export interface DatePatternRule {
 
 export interface DateRecoverySettings {
   targets: DateRestoreTarget[];
-  matchMode: RuleMatchMode;
   unmatchedStrategy: UnmatchedStrategy;
   correctExtension: boolean;
   builtinRules: DatePatternRule[];

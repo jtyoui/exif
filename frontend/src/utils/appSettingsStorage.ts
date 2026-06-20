@@ -3,7 +3,6 @@ import type { ProcessSettings, PhotoScope } from "../types/exif";
 import type {
   DatePatternRule,
   DateRestoreTarget,
-  RuleMatchMode,
   UnmatchedStrategy,
 } from "../types/dateRecovery";
 
@@ -25,7 +24,6 @@ interface StoredAppSettings {
   activeTab: string;
   dateRecovery: {
     targets: DateRestoreTarget[];
-    matchMode: RuleMatchMode;
     unmatchedStrategy: UnmatchedStrategy;
     correctExtension: boolean;
     builtinRulesEnabled: Record<string, boolean>;
@@ -40,17 +38,9 @@ const VALID_TARGETS = new Set<DateRestoreTarget>([
   "file_modification",
 ]);
 
-const VALID_MATCH_MODES = new Set<RuleMatchMode>(["priority", "selected_only"]);
 const VALID_UNMATCHED = new Set<UnmatchedStrategy>(["skip", "use_file_mtime"]);
 const VALID_SCOPES = new Set<PhotoScope>(["all", "selected"]);
-const VALID_TABS = new Set([
-  "targets",
-  "strategy",
-  "builtin",
-  "detect",
-  "custom",
-  "log",
-]);
+const VALID_TABS = new Set(["targets", "builtin", "detect", "custom", "log"]);
 
 function isStoredCustomRule(value: unknown): value is StoredCustomRule {
   if (!value || typeof value !== "object") return false;
@@ -96,7 +86,6 @@ export function createDefaultSettings(): ProcessSettings {
     destinationFolder: "",
     dateRecovery: {
       targets: ["exif_datetime_original", "exif_datetime_digitized"],
-      matchMode: "selected_only",
       unmatchedStrategy: "skip",
       correctExtension: false,
       builtinRules: cloneDateRecoveryRules(BUILTIN_DATE_RULES),
@@ -129,10 +118,11 @@ function parseStoredSettings(raw: unknown): StoredAppSettings | null {
     return null;
   }
 
-  const recovery = value.dateRecovery as Partial<StoredAppSettings["dateRecovery"]>;
+  const recovery = value.dateRecovery as Partial<StoredAppSettings["dateRecovery"]> & {
+    matchMode?: string;
+  };
   if (
     !Array.isArray(recovery.targets) ||
-    typeof recovery.matchMode !== "string" ||
     typeof recovery.unmatchedStrategy !== "string" ||
     !recovery.builtinRulesEnabled ||
     typeof recovery.builtinRulesEnabled !== "object" ||
@@ -148,7 +138,6 @@ function parseStoredSettings(raw: unknown): StoredAppSettings | null {
     activeTab: value.activeTab,
     dateRecovery: {
       targets: recovery.targets as DateRestoreTarget[],
-      matchMode: recovery.matchMode as RuleMatchMode,
       unmatchedStrategy: recovery.unmatchedStrategy as UnmatchedStrategy,
       correctExtension: recovery.correctExtension === true,
       builtinRulesEnabled: recovery.builtinRulesEnabled as Record<string, boolean>,
@@ -170,7 +159,6 @@ function toStoredSettings(settings: ProcessSettings, activeTab: string): StoredA
     activeTab,
     dateRecovery: {
       targets: settings.dateRecovery.targets,
-      matchMode: settings.dateRecovery.matchMode,
       unmatchedStrategy: settings.dateRecovery.unmatchedStrategy,
       correctExtension: settings.dateRecovery.correctExtension,
       builtinRulesEnabled,
@@ -193,13 +181,13 @@ function applyStoredSettings(stored: StoredAppSettings): {
 
   const scope = VALID_SCOPES.has(stored.scope) ? stored.scope : defaults.scope;
   const targets = stored.dateRecovery.targets.filter((target) => VALID_TARGETS.has(target));
-  const matchMode = VALID_MATCH_MODES.has(stored.dateRecovery.matchMode)
-    ? stored.dateRecovery.matchMode
-    : defaults.dateRecovery.matchMode;
   const unmatchedStrategy = VALID_UNMATCHED.has(stored.dateRecovery.unmatchedStrategy)
     ? stored.dateRecovery.unmatchedStrategy
     : defaults.dateRecovery.unmatchedStrategy;
-  const activeTab = VALID_TABS.has(stored.activeTab) ? stored.activeTab : "targets";
+  let activeTab = VALID_TABS.has(stored.activeTab) ? stored.activeTab : "targets";
+  if (stored.activeTab === "strategy") {
+    activeTab = "targets";
+  }
 
   const customRules = stored.dateRecovery.customRules
     .filter(isStoredCustomRule)
@@ -212,7 +200,6 @@ function applyStoredSettings(stored: StoredAppSettings): {
       destinationFolder: stored.destinationFolder,
       dateRecovery: {
         targets: targets.length > 0 ? targets : defaults.dateRecovery.targets,
-        matchMode,
         unmatchedStrategy,
         correctExtension: stored.dateRecovery.correctExtension === true,
         builtinRules: mergeBuiltinRules(stored.dateRecovery.builtinRulesEnabled),

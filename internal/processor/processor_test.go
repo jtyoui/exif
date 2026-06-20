@@ -50,11 +50,7 @@ func TestProcessSkipsUnmatchedFiles(t *testing.T) {
 		SourceFolder: dir,
 		DateRecovery: settings.DateRecoverySettings{
 			Targets:           []string{"exif_datetime_original"},
-			MatchMode:         "priority",
 			UnmatchedStrategy: "skip",
-			BuiltinRules: []settings.DatePatternRule{
-				{ID: "builtin-1", Format: "%Y%m%d_%H%M%S", Example: "20240618_143052", Enabled: true},
-			},
 		},
 	}
 

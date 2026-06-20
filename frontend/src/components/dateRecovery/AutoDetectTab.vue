@@ -10,8 +10,9 @@ import { formatMatchedTime } from "../../utils/parseDateMatch";
 
 const settings = defineModel<DateRecoverySettings>({ required: true });
 
-defineProps<{
+const props = defineProps<{
   scanning?: boolean;
+  scanFileCount?: number;
 }>();
 
 const emit = defineEmits<{
@@ -74,6 +75,30 @@ const displayRows = computed<DisplayRow[]>(() => {
 });
 
 const unmatchedFiles = computed(() => settings.value.unmatchedFiles ?? []);
+
+const recognizedFileCount = computed(() => {
+  const total = props.scanFileCount;
+  if (total != null && total >= 0) {
+    return Math.max(0, total - unmatchedFiles.value.length);
+  }
+
+  const paths = new Set<string>();
+  for (const rule of settings.value.detectedRules) {
+    if (!isDetectedRule(rule)) continue;
+    for (const file of matchedFilesFor(rule)) {
+      paths.add(file.path);
+    }
+  }
+  return paths.size;
+});
+
+const totalFileCount = computed(() => {
+  const total = props.scanFileCount;
+  if (total != null && total >= 0) {
+    return total;
+  }
+  return recognizedFileCount.value + unmatchedFiles.value.length;
+});
 
 const detectedCount = computed(() => displayRows.value.filter((rule) => rule.detected).length);
 
@@ -218,11 +243,8 @@ function displayParsedTime(rule: DatePatternRule, file: MatchedFileEntry): strin
           正在扫描，请稍候…
         </template>
         <template v-else-if="hasScanned">
-          已识别 {{ detectedCount }} / {{ displayRows.length }} 条，已启用
-          {{ enabledCount }} / {{ detectedCount }} 条
-          <template v-if="unmatchedFiles.length > 0">
-            ，未识别 {{ unmatchedFiles.length }} 个
-          </template>
+          总文件 {{ totalFileCount }}，识别成功 {{ recognizedFileCount }}，未识别
+          {{ unmatchedFiles.length }}
         </template>
         <template v-else>
           扫描源文件后，根据文件名推测可用规则；未识别到的格式以灰色显示。

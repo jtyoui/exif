@@ -31,7 +31,6 @@ type DatePatternRule struct {
 
 type DateRecoverySettings struct {
 	Targets           []string          `json:"targets"`
-	MatchMode         string            `json:"matchMode"`
 	UnmatchedStrategy string            `json:"unmatchedStrategy"`
 	CorrectExtension  bool              `json:"correctExtension"`
 	BuiltinRules      []DatePatternRule `json:"builtinRules"`
@@ -70,7 +69,7 @@ func (dr DateRecoverySettings) EnabledRules(groups ...[]DatePatternRule) []datef
 	return rules
 }
 
-// PreselectedTimes 返回手动识别中已勾选规则与文件的预解析时间（仅 selected_only 模式使用）。
+// PreselectedTimes 返回手动识别中已勾选规则与文件的预解析时间。
 func (dr DateRecoverySettings) PreselectedTimes() map[string]time.Time {
 	result := make(map[string]time.Time)
 	for _, rule := range dr.DetectedRules {

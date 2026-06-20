@@ -9,24 +9,18 @@ func TestFormatToRegex(t *testing.T) {
 		matches []string
 	}{
 		{
-			format:  "%Y%m%d_%H%M%S",
-			want:    `\d{4}\d{2}\d{2}_\d{2}\d{2}\d{2}`,
-			matches: []string{"20240618_143052", "DSC_20240618_143052"},
-		},
-		{
-			format:  "%Y-%m-%d %H:%M:%S",
-			want:    `\d{4}-\d{2}-\d{2}[ _]\d{2}:\d{2}:\d{2}`,
-			matches: []string{"2024-06-18 14:30:52", "2024-06-18_14:30:52"},
-		},
-		{
-			format:  "%Y%m%d %H%M%S",
-			want:    `\d{4}\d{2}\d{2}[ _]\d{2}\d{2}\d{2}`,
-			matches: []string{"20240618 143052", "IMG_20240618 143052"},
-		},
-		{
-			format:  "%Y-%m-%d %H%M%S",
-			want:    `\d{4}-\d{2}-\d{2}[ _]\d{2}\d{2}\d{2}`,
-			matches: []string{"2024-06-18 143052", "2024-06-18_143052"},
+			format: "ymdhms",
+			want:   `\d{4}(?:[-_. ]?\d{2}){5}`,
+			matches: []string{
+				"20240618_143052",
+				"DSC_20240618_143052",
+				"20240618143052",
+				"2024-06-18-14-30-52",
+				"2024-06-18 143052",
+				"2024-06-18-143052",
+				"2024_06_18_14_30_52",
+				"2024.06.18.14.30.52",
+			},
 		},
 		{
 			format:  "unix_s",
@@ -65,11 +59,13 @@ func TestParseValue(t *testing.T) {
 		day    int
 		hour   int
 	}{
-		{format: "%Y%m%d_%H%M%S", value: "20240618_143052", year: 2024, month: 6, day: 18, hour: 14},
-		{format: "%Y-%m-%d %H:%M:%S", value: "2024-06-18 14:30:52", year: 2024, month: 6, day: 18, hour: 14},
-		{format: "%Y-%m-%d %H:%M:%S", value: "2024-06-18_14:30:52", year: 2024, month: 6, day: 18, hour: 14},
-		{format: "%Y%m%d %H%M%S", value: "20240618 143052", year: 2024, month: 6, day: 18, hour: 14},
-		{format: "%Y-%m-%d %H%M%S", value: "2024-06-18 143052", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "20240618_143052", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "20240618143052", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "2024-06-18-14-30-52", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "2024-06-18 143052", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "2024-06-18-143052", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "2024_06_18_14_30_52", year: 2024, month: 6, day: 18, hour: 14},
+		{format: "ymdhms", value: "2024.06.18.14.30.52", year: 2024, month: 6, day: 18, hour: 14},
 		{format: "%Y%m%d", value: "20240618", year: 2024, month: 6, day: 18, hour: 0},
 	}
 
@@ -89,7 +85,7 @@ func TestParseFromFilename(t *testing.T) {
 	if !ok {
 		t.Fatal("expected match")
 	}
-	if rule.Format != "%Y%m%d_%H%M%S" {
+	if rule.Format != "ymdhms" {
 		t.Fatalf("unexpected rule format: %s", rule.Format)
 	}
 	if got.Year() != 2024 || got.Month() != 6 || got.Day() != 18 {
@@ -100,7 +96,7 @@ func TestParseFromFilename(t *testing.T) {
 func TestDetectFromPathsPrefersCustomOverBuiltin(t *testing.T) {
 	files := []string{"/photos/20240618_143052.jpg"}
 	custom := []Rule{
-		{ID: "custom-1", Label: "自定义·日期+时间", Format: "%Y%m%d_%H%M%S", Example: "20240618_143052"},
+		{ID: "custom-1", Label: "自定义·日期+时间", Format: "ymdhms", Example: "20240618_143052"},
 	}
 
 	detected, err := DetectFromPaths(files, custom)
@@ -113,7 +109,7 @@ func TestDetectFromPathsPrefersCustomOverBuiltin(t *testing.T) {
 	if detected.Rules[0].Source != "custom" {
 		t.Fatalf("expected custom rule, got source=%s", detected.Rules[0].Source)
 	}
-	if detected.Rules[0].Format != "%Y%m%d_%H%M%S" {
+	if detected.Rules[0].Format != "ymdhms" {
 		t.Fatalf("expected custom format, got %s", detected.Rules[0].Format)
 	}
 }
@@ -134,7 +130,7 @@ func TestDetectFromPathsExclusiveLongestMatch(t *testing.T) {
 		byFormat[rule.Format] = rule
 	}
 
-	datetimeRule, ok := byFormat["%Y%m%d %H%M%S"]
+	datetimeRule, ok := byFormat["ymdhms"]
 	if !ok {
 		t.Fatal("expected datetime rule to be detected")
 	}
@@ -156,13 +152,13 @@ func TestParseFromFilenamePrefersLongestMatch(t *testing.T) {
 	if !ok {
 		t.Fatal("expected match")
 	}
-	if rule.Format != "%Y%m%d %H%M%S" {
+	if rule.Format != "ymdhms" {
 		t.Fatalf("expected longest match rule, got %s", rule.Format)
 	}
 }
 
 func TestParseFromFilenameRejectsFutureTime(t *testing.T) {
-	rules := []Rule{{ID: "test", Format: "%Y%m%d_%H%M%S", Example: "20990618_143052"}}
+	rules := []Rule{{ID: "test", Format: "ymdhms", Example: "20990618_143052"}}
 	_, _, ok := ParseFromFilename("/photos/20990618_143052.jpg", rules)
 	if ok {
 		t.Fatal("expected future date to be rejected")
@@ -170,7 +166,7 @@ func TestParseFromFilenameRejectsFutureTime(t *testing.T) {
 }
 
 func TestMatchInStemRejectsFutureTime(t *testing.T) {
-	compiled, err := compileRule(Rule{Format: "%Y%m%d_%H%M%S"})
+	compiled, err := compileRule(Rule{Format: "ymdhms"})
 	if err != nil {
 		t.Fatalf("compileRule: %v", err)
 	}
@@ -180,7 +176,7 @@ func TestMatchInStemRejectsFutureTime(t *testing.T) {
 }
 
 func TestParseFromFilenameRejectsTimeBefore2000(t *testing.T) {
-	rules := []Rule{{ID: "test", Format: "%Y%m%d_%H%M%S", Example: "19990618_143052"}}
+	rules := []Rule{{ID: "test", Format: "ymdhms", Example: "19990618_143052"}}
 	_, _, ok := ParseFromFilename("/photos/19990618_143052.jpg", rules)
 	if ok {
 		t.Fatal("expected pre-2000 date to be rejected")
@@ -212,7 +208,7 @@ func TestDetectFromPathsReturnsUnmatchedFiles(t *testing.T) {
 }
 
 func TestMatchInStemRejectsTimeBefore2000(t *testing.T) {
-	compiled, err := compileRule(Rule{Format: "%Y%m%d_%H%M%S"})
+	compiled, err := compileRule(Rule{Format: "ymdhms"})
 	if err != nil {
 		t.Fatalf("compileRule: %v", err)
 	}
